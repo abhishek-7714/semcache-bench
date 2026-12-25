@@ -1,0 +1,92 @@
+import json
+from typing import ClassVar
+
+from semcache_bench import replay, report
+from semcache_bench.core import Item, Pack, unit
+
+
+class Always:
+    """Reuses the first stored value for everything, so it makes wrong reuses."""
+
+    def __init__(self, threshold, workdir=None):
+        self.value = None
+
+    def lookup(self, text, vector):
+        return self.value
+
+    def insert(self, text, value, vector):
+        self.value = self.value or value
+
+    def close(self):
+        pass
+
+
+class Adapter:
+    NAME = "always"
+    VARIANTS: ClassVar = {"default": {}}
+    CHECK_UNITS = False
+    make = Always
+
+    @staticmethod
+    def VERSION():
+        return "9.9"
+
+
+def pack(name="demo", groups="abab", limit=0.02):
+    items = [Item(str(i), f"q{i}", g, unit([1, i])[0]) for i, g in enumerate(groups)]
+    return Pack(name, "a | pipe", limit, "made up labels", "hand-made", items, "ours")
+
+
+def save(folder, p):
+    for result in replay.reference_runs(p):
+        report.write_run(result, folder)
+    report.write_run(replay.sweep(p, Adapter, "default", (0.9, 0.95)), folder)
+
+
+def test_report_has_header_rows_and_both_error_columns(tmp_path):
+    save(tmp_path / "runs", pack())
+    (tmp_path / "runs" / "junk.json").write_text("{not json")
+    written = report.write_reports(tmp_path / "runs", tmp_path / "out")
+    assert sorted(p.name for p in written) == ["demo.json", "demo.md"]
+    text = (tmp_path / "out" / "demo.md").read_text()
+    for expected in (
+        "wrong per reuse (at 2%)",
+        "wrong per request (at 2%)",
+        "reuse at ≤0.5%",
+        "reuse at ≤5%",
+        "Repeat rate: 50.0% of 4",
+        "Embedding model: hand-made",
+        "made up labels",
+        "always 9.9",
+        "Machine: ",
+        "### always (default)",
+        "lookup hit p50/p95 ms",
+    ):
+        assert expected in text
+    names = [line.split("|")[1].strip() for line in text.splitlines() if line.startswith("| ")]
+    assert names[1:4] == ["none", "oracle", "always"]
+    data = json.loads((tmp_path / "out" / "demo.json").read_text())
+    assert [r["cache"] for r in data["rows"]] == ["none", "oracle", "always"]
+    assert data["rows"][1]["headline"]["0.005"]["reuse_rate"] == 0.5
+    assert data["rows"][2]["headline"]["0.05"] is None  # two of its three reuses are wrong
+    assert data["rows"][1]["points"][0]["lookup_miss_p50_s"] is None
+
+
+def test_suggested_limit_outside_the_four_standard_ones(tmp_path):
+    save(tmp_path, pack(limit=0.9))
+    report.write_reports(tmp_path, tmp_path / "out")
+    text = (tmp_path / "out" / "demo.md").read_text()
+    assert "wrong per reuse (at 90%)" in text
+    assert "66.67%" in text  # read at the pack's own limit
+
+
+def test_packs_and_different_streams_are_never_mixed(tmp_path):
+    save(tmp_path / "a", pack("one"))
+    save(tmp_path / "a", pack("two"))
+    save(tmp_path / "b", pack("one", groups="aaaa"))
+    for path in (tmp_path / "b").glob("*.json"):
+        (tmp_path / "a" / f"other-{path.name}").write_text(path.read_text())
+    written = report.write_reports(tmp_path / "a", tmp_path / "out")
+    markdown = sorted(p.name for p in written if p.suffix == ".md")
+    assert len(markdown) == 3
+    assert markdown[-1] == "two.md" and all(n.startswith("one-") for n in markdown[:2])

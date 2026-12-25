@@ -1,0 +1,20 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      - run: |
+          uv run semcache-bench run --pack synthetic --cache plain_cosine --out out/runs
+          uv run semcache-bench run --pack synthetic --cache exact --out out/runs
+          uv run semcache-bench report --runs out/runs --out out/reports

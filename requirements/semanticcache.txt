@@ -1,0 +1,4 @@
+# Python 3.12. The tool is a fork installed from GitHub; its package is "semantic-cache" 0.3.0.
+# Do not share an environment with llm-semantic-cache (same import name).
+semantic-cache @ git+https://github.com/shubhambaghel34/semanticcache@c7de759858c35d64eef2bfd596844e7f67b79230
+numpy==2.5.5
