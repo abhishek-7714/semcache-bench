@@ -11,8 +11,12 @@ from semcache_bench.core import Pack
 from semcache_bench.embed import Embedder
 from semcache_bench.packs._pairs import Pair, pair_pack, parse_label
 
-URL = "https://storage.googleapis.com/paws/english/paws_wiki_labeled_final.tar.gz"
-FILENAME = "paws_wiki_labeled_final.tar.gz"
+# Google's own Hugging Face copy. The original storage.googleapis.com archive now returns 403.
+URL = (
+    "https://huggingface.co/datasets/google-research-datasets/paws/resolve/main/"
+    "labeled_final/{split}-00000-of-00001.parquet"
+)
+FILENAME = "paws_labeled_final_{split}.parquet"
 LICENCE = "Free to use (see the LICENSE file of google-research-datasets/paws)."
 
 
@@ -28,8 +32,24 @@ def _read_text(path: Path, split: str) -> str:
     raise ValueError(f"no {split}.tsv in {path}; it holds: {names}")
 
 
+def _read_parquet(path: Path, limit: int | None) -> list[Pair]:
+    """The Hugging Face parquet copy: columns id, sentence1, sentence2, label."""
+    from semcache_bench.packs import _parquet
+
+    columns = ["id", "sentence1", "sentence2", "label"]
+    return [
+        (f"paws-{i}", s1, s2, parse_label(str(label), f"{path} row id {i}"))
+        for i, s1, s2, label in _parquet.rows(path, columns, limit)
+    ]
+
+
 def read_pairs(path: Path, split: str = "test", limit: int | None = None) -> list[Pair]:
-    """Columns: id, sentence1, sentence2, label. No quoting: quote marks are plain text."""
+    """Columns: id, sentence1, sentence2, label. No quoting: quote marks are plain text.
+
+    Reads the parquet copy, a .tsv file, or <split>.tsv inside the original archive.
+    """
+    if path.suffix == ".parquet":
+        return _read_parquet(path, limit)
     pairs: list[Pair] = []
     for i, line in enumerate(io.StringIO(_read_text(path, split), newline=None)):
         if limit is not None and len(pairs) >= limit:
@@ -52,9 +72,11 @@ def load(
     split: str = "test",
 ) -> Pack:
     """Load one split (test by default) as a two-phase stream."""
-    path = Path(path) if path else download.fetch(URL, FILENAME, licence_note=LICENCE)
+    if not path:
+        url, filename = URL.format(split=split), FILENAME.format(split=split)
+        path = download.fetch(url, filename, licence_note=LICENCE)
     return pair_pack(
-        read_pairs(path, split, limit),
+        read_pairs(Path(path), split, limit),
         embedder,
         seed,
         name="paws",

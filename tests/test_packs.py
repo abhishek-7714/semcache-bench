@@ -195,7 +195,9 @@ def test_without_path_the_loader_fetches(monkeypatch, module):
     monkeypatch.setattr(download, "fetch", fake_fetch)
     with pytest.raises(Stop):
         module.load()
-    assert seen == {"url": module.URL, "filename": module.FILENAME, "licence_note": module.LICENCE}
+    # paws builds its URL and file name from the split (default "test")
+    url, filename = module.URL.format(split="test"), module.FILENAME.format(split="test")
+    assert seen == {"url": url, "filename": filename, "licence_note": module.LICENCE}
 
 
 def test_synthetic_similarities_are_as_stated():
@@ -226,3 +228,23 @@ def test_qqp_csv(tmp_path):
     with path.open("w", newline="") as f:
         csv.writer(f).writerows([["question1", "question2", "label"], ["a,x", "b", "0"]])
     assert qqp.read_pairs(path) == [("qqp-0", "a,x", "b", False)]
+
+
+def test_paws_reads_parquet_copy(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    pq = pytest.importorskip("pyarrow.parquet")
+    table = pa.table(
+        {
+            "id": [1, 2],
+            "sentence1": ["Ann flew from Oslo to Rome .", "The kettle is blue ."],
+            "sentence2": ["Ann flew from Rome to Oslo .", "The blue kettle ."],
+            "label": [0, 1],
+        }
+    )
+    path = tmp_path / "paws.parquet"
+    pq.write_table(table, path)
+    assert paws.read_pairs(path) == [
+        ("paws-1", "Ann flew from Oslo to Rome .", "Ann flew from Rome to Oslo .", False),
+        ("paws-2", "The kettle is blue .", "The blue kettle .", True),
+    ]
+    assert len(paws.read_pairs(path, limit=1)) == 1
