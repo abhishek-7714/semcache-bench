@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+# datasets and results are never committed (licences, size)
+data/
+out/
+*.parquet
+*.jsonl
+!tests/fixtures/*.jsonl
