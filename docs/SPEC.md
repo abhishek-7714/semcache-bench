@@ -97,16 +97,27 @@ Both "wrong per reuse" and "wrong per request" are always shown, clearly labelle
 
 ### Headline numbers
 
-For each pack and each cache:
+The two numbers tracked for every cache are **precision** and **recall**:
 
-- **Reuse rate at a fixed error limit:** the highest reuse rate over the threshold sweep where
-  wrong per reuse ≤ the limit. Shown at limits **0.5%, 1%, 2% and 5%**, plus the threshold that
-  achieves it.
-- Next to it, the 95% upper bound of the wrong rate (Wilson), so small samples are not over-trusted.
-- The full curve (reuse rate vs wrong per reuse, one point per threshold).
+- **Precision** = right / reused. Of the answers the cache reused, the share that were right.
+  This is the safety number.
+- **Recall** = right / could have hit. Of the questions that could safely have been answered
+  from the cache, the share it answered right. This is the savings number. Unlike the raw
+  reuse rate, it does not count wrong reuses as savings.
 
-Each pack also names a **suggested limit** for its use case. Example: 0.5% for medical questions,
-2% for web search. The scorecard still shows all four limits.
+Each report shows:
+
+1. **Precision / recall at every threshold**, one row per cache and setting. This is the
+   trade-off: a stricter threshold usually raises precision and lowers recall.
+2. **Best F1 per cache**: the threshold where precision and recall balance best (F1 is their
+   harmonic mean). F1 counts a wrong answer and a missed chance as equally bad, which is often
+   not true for a cache, so it is always shown next to precision and recall, never alone.
+
+Reuse rate, wrong per reuse (= 1 − precision), wrong per request (the vCache count) and the
+95% Wilson bound stay in the full curves.
+
+Each pack names a **suggested limit** for its use case (for example 0.5% wrong for medical
+questions). A reader can use it to pick the row of the curve where precision ≥ 1 − limit.
 
 ## Comparisons in every run
 

@@ -40,8 +40,14 @@ class Sulci:
         self.embedder = _Vectors()
         self.folder = mkdtemp(dir=workdir)  # a new folder: every threshold starts empty
         self.temporary = workdir is None
-        self.cache = Cache(backend="sqlite", threshold=threshold, embedding_model=self.embedder,
-                           db_path=self.folder, ttl_seconds=None, telemetry=False)
+        self.cache = Cache(
+            backend="sqlite",
+            threshold=threshold,
+            embedding_model=self.embedder,
+            db_path=self.folder,
+            ttl_seconds=None,
+            telemetry=False,
+        )
 
     def _remember(self, text: str, vector: np.ndarray) -> None:
         self.embedder.dimension = len(vector)

@@ -79,3 +79,17 @@ def test_headline_none_when_nothing_qualifies_and_zero_reuse_qualifies():
 def test_headline_tie_prefers_fewer_errors_then_stricter_threshold():
     points = [point(0.8, 100, 1), point(0.9, 100, 0), point(0.95, 100, 0)]
     assert metrics.headline(points, (0.05,))[0.05]["threshold"] == 0.95
+
+
+def test_f1_and_best_f1():
+    from semcache_bench.metrics import best_f1, f1
+
+    assert f1(None, 0.5) is None and f1(0.0, 0.0) == 0.0
+    assert f1(0.5, 0.5) == 0.5
+    points = [
+        {"threshold": 0.9, "precision": 0.6, "recall": 0.6},  # F1 0.6
+        {"threshold": 0.95, "precision": 0.9, "recall": 0.45},  # F1 0.6, higher precision wins
+        {"threshold": 0.98, "precision": None, "recall": 0.0},
+    ]
+    assert best_f1(points)["threshold"] == 0.95
+    assert best_f1([{"threshold": 0.9, "precision": None, "recall": None}]) is None

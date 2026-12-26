@@ -46,7 +46,8 @@ class RedisVL:
             name=f"semcache_bench_{uuid.uuid4().hex}",  # its own index: starts empty
             distance_threshold=native(self.threshold),
             vectorizer=CustomTextVectorizer(embed=placeholder),
-            redis_url=os.environ.get("REDIS_URL", DEFAULT_URL))
+            redis_url=os.environ.get("REDIS_URL", DEFAULT_URL),
+        )
 
     def lookup(self, text: str, vector: np.ndarray) -> str | None:
         if self.cache is None:

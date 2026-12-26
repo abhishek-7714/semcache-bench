@@ -19,8 +19,10 @@ def _tool() -> Any:
     import semantic_cache
 
     if not hasattr(semantic_cache, "Scope"):
-        raise ImportError("the installed 'semantic_cache' is not llm-semantic-cache: "
-                          "see requirements/llm_semantic_cache.txt")
+        raise ImportError(
+            "the installed 'semantic_cache' is not llm-semantic-cache: "
+            "see requirements/llm_semantic_cache.txt"
+        )
     return semantic_cache
 
 
@@ -32,11 +34,13 @@ class LLMSemanticCache:
 
     def _open(self, dimensions: int) -> None:
         """Built on first use: the cache needs the vector size."""
-        self.cache = self.tool.Cache(":memory:", model="benchmark", dimensions=dimensions,
-                                     threshold=self.threshold)
+        self.cache = self.tool.Cache(
+            ":memory:", model="benchmark", dimensions=dimensions, threshold=self.threshold
+        )
         # One shared scope: the benchmark has no users or permissions to separate.
-        self.scope = self.tool.Scope(user="u", permissions=("read",), version="1", entity="e",
-                                     date="d")
+        self.scope = self.tool.Scope(
+            user="u", permissions=("read",), version="1", entity="e", date="d"
+        )
         self.ticket = self.cache.ticket()
 
     def lookup(self, text: str, vector: np.ndarray) -> str | None:

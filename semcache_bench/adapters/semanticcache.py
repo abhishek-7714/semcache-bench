@@ -27,8 +27,10 @@ def _tool() -> Any:
     import semantic_cache
 
     if not hasattr(semantic_cache, "SQLiteStore"):
-        raise ImportError("the installed 'semantic_cache' is not semanticcache: "
-                          "see requirements/semanticcache.txt")
+        raise ImportError(
+            "the installed 'semantic_cache' is not semanticcache: "
+            "see requirements/semanticcache.txt"
+        )
     return semantic_cache
 
 
@@ -50,8 +52,12 @@ class SemanticCacheTool:
         tool = _tool()
         self.embedder = _Vectors()
         self.cache = tool.SemanticCache(  # SQLiteStore() is in memory and uncapped
-            embedder=self.embedder, store=tool.SQLiteStore(), threshold=threshold, guard=guard,
-            verify_always=verify_always)
+            embedder=self.embedder,
+            store=tool.SQLiteStore(),
+            threshold=threshold,
+            guard=guard,
+            verify_always=verify_always,
+        )
 
     def lookup(self, text: str, vector: np.ndarray) -> str | None:
         self.embedder.vectors[text] = vector
@@ -67,8 +73,9 @@ class SemanticCacheTool:
 
 
 def make(threshold: float, workdir: str | None = None, **options: Any) -> SemanticCacheTool:
-    return SemanticCacheTool(threshold, options.get("guard", True),
-                             options.get("verify_always", True))
+    return SemanticCacheTool(
+        threshold, options.get("guard", True), options.get("verify_always", True)
+    )
 
 
 def VERSION() -> str:

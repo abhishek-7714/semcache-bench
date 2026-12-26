@@ -52,10 +52,10 @@ def test_report_has_header_rows_and_both_error_columns(tmp_path):
     assert sorted(p.name for p in written) == ["demo.json", "demo.md"]
     text = (tmp_path / "out" / "demo.md").read_text()
     for expected in (
-        "wrong per reuse (at 2%)",
-        "wrong per request (at 2%)",
-        "reuse at ≤0.5%",
-        "reuse at ≤5%",
+        "## Precision / recall",
+        "## Best F1",
+        "wrong per request",
+        "| F1 |",
         "Repeat rate: 50.0% of 4",
         "Embedding model: hand-made",
         "made up labels",
@@ -74,12 +74,18 @@ def test_report_has_header_rows_and_both_error_columns(tmp_path):
     assert data["rows"][1]["points"][0]["lookup_miss_p50_s"] is None
 
 
-def test_suggested_limit_outside_the_four_standard_ones(tmp_path):
-    save(tmp_path, pack(limit=0.9))
+def test_precision_recall_cells_and_best_f1(tmp_path):
+    save(tmp_path, pack())
     report.write_reports(tmp_path, tmp_path / "out")
+    data = json.loads((tmp_path / "out" / "demo.json").read_text())
+    always = next(r for r in data["rows"] if r["cache"] == "always")
+    best = always["best_f1"]
+    assert best["precision"] == pytest.approx(1 / 3) and best["recall"] == pytest.approx(0.5)
+    assert best["f1"] == pytest.approx(0.4)  # 2 * (1/3) * (1/2) / (1/3 + 1/2)
+    oracle = next(r for r in data["rows"] if r["cache"] == "oracle")
+    assert oracle["best_f1"]["f1"] == 1.0
     text = (tmp_path / "out" / "demo.md").read_text()
-    assert "wrong per reuse (at 90%)" in text
-    assert "66.67%" in text  # read at the pack's own limit
+    assert "33.3% / 50.0%" in text and "0.400" in text
 
 
 def test_packs_and_different_streams_are_never_mixed(tmp_path):
@@ -121,7 +127,12 @@ def test_same_pack_other_stream_does_not_overwrite(tmp_path):
 def test_bad_fingerprints_are_refused(tmp_path):
     from semcache_bench import report as rep
 
-    bad = {"cache": "c", "variant": "v", "points": [], "pack": {"name": "d", "fingerprint": "x/../y"}}
+    bad = {
+        "cache": "c",
+        "variant": "v",
+        "points": [],
+        "pack": {"name": "d", "fingerprint": "x/../y"},
+    }
     with pytest.raises(ValueError):
         rep.write_run(bad, tmp_path)
     runs = tmp_path / "runs"

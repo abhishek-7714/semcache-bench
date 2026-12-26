@@ -63,9 +63,12 @@ class GPTCache:
             pre_embedding_func=get_prompt,
             embedding_func=lambda text, **_: self.vectors[text],
             # For "sqlite,faiss" the size cap is read from eviction_params only.
-            data_manager=manager_factory("sqlite,faiss", data_dir=self.folder,
-                                         eviction_params={"max_size": MAX_SIZE},
-                                         vector_params={"dimension": dimension}),
+            data_manager=manager_factory(
+                "sqlite,faiss",
+                data_dir=self.folder,
+                eviction_params={"max_size": MAX_SIZE},
+                vector_params={"dimension": dimension},
+            ),
             similarity_evaluation=SearchDistanceEvaluation(),
             config=Config(similarity_threshold=native(self.threshold)),
         )

@@ -36,8 +36,9 @@ if _has_word_order_guard():
 
 
 class Deja:
-    def __init__(self, threshold: float, workdir: str | None, guards: bool,
-                 word_order: bool) -> None:
+    def __init__(
+        self, threshold: float, workdir: str | None, guards: bool, word_order: bool
+    ) -> None:
         import deja
 
         extra: dict[str, Any] = {}
@@ -49,8 +50,10 @@ class Deja:
         path = str(Path(mkdtemp(dir=workdir)) / "deja.db") if workdir else ":memory:"
         self.miss = deja.MISS
         self.cache = deja.Cache(
-            path, max_entries=MAX_ENTRIES,
-            semantic=deja.Semantic(mode="on", model="benchmark", threshold=threshold, **extra))
+            path,
+            max_entries=MAX_ENTRIES,
+            semantic=deja.Semantic(mode="on", model="benchmark", threshold=threshold, **extra),
+        )
         if not self.cache.enabled:
             raise RuntimeError("deja is switched off: unset DEJA_DISABLED to benchmark it")
 

@@ -9,8 +9,16 @@ import pytest
 from semcache_bench.adapters import exact, plain_cosine
 from semcache_bench.core import unit
 
-ADAPTERS = ["plain_cosine", "exact", "deja", "gptcache", "redisvl", "semanticcache", "sulci",
-            "llm_semantic_cache"]
+ADAPTERS = [
+    "plain_cosine",
+    "exact",
+    "deja",
+    "gptcache",
+    "redisvl",
+    "semanticcache",
+    "sulci",
+    "llm_semantic_cache",
+]
 TOOLS = ["deja", "gptcache", "redisvl", "semantic_cache", "sulci", "faiss", "sqlalchemy"]
 
 

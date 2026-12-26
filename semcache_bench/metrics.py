@@ -58,6 +58,7 @@ def score(records: Sequence[Record]) -> dict[str, Any]:
         "wrong_per_request": _ratio(wrong, n),
         "precision": _ratio(right, reused),
         "recall": _ratio(right, could_hit),
+        "f1": f1(_ratio(right, reused), _ratio(right, could_hit)),
         "repeat_rate": _ratio(could_hit, n),
         "lookup_hit_p50_s": _percentile([r.lookup_s for r in hits], 50),
         "lookup_hit_p95_s": _percentile([r.lookup_s for r in hits], 95),
@@ -67,6 +68,30 @@ def score(records: Sequence[Record]) -> dict[str, Any]:
         "miss_overhead_p50_s": _percentile(overhead, 50),
         "warmup_curve": curve,
     }
+
+
+def f1(precision: float | None, recall: float | None) -> float | None:
+    """Harmonic mean of precision and recall; None if either is unknown, 0 if both are 0."""
+    if precision is None or recall is None:
+        return None
+    if precision + recall == 0:
+        return 0.0
+    return 2 * precision * recall / (precision + recall)
+
+
+def best_f1(sweep_points: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """The sweep point with the highest F1 (ties: higher precision). None if no F1 is known.
+
+    F1 is recomputed from precision and recall, so run files saved before F1 existed work too.
+    """
+    scored = []
+    for p in sweep_points:
+        value = f1(p.get("precision"), p.get("recall"))
+        if value is not None:
+            scored.append({**p, "f1": value})
+    if not scored:
+        return None
+    return max(scored, key=lambda p: (p["f1"], p["precision"]))
 
 
 def wilson_upper(wrong: int, n: int, z: float = 1.96) -> float | None:

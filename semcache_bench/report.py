@@ -126,7 +126,11 @@ def build_report(runs: list[dict[str, Any]]) -> dict[str, Any]:
                 "units_checked": run["units_checked"],
                 "headline": {f"{limit:g}": heads[limit] for limit in LIMITS},
                 "at_suggested_limit": heads[suggested],
-                "points": run["points"],
+                "best_f1": metrics.best_f1(run["points"]),
+                "points": [
+                    {**p, "f1": metrics.f1(p.get("precision"), p.get("recall"))}
+                    for p in run["points"]
+                ],
             }
         )
     # The oracle stores every new question, so its repeat rate describes the pack alone.
@@ -149,7 +153,7 @@ def build_report(runs: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def to_markdown(report: dict[str, Any]) -> str:
-    """Render one pack's report: header, headline table, then the full curve per cache."""
+    """Render one pack's report: header, precision/recall table, best F1, then full curves."""
     pack = report["pack"]
     suggested = _limit(pack["suggested_limit"])
     lines = [
@@ -163,7 +167,9 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"- Licence: {pack['licence_note'] or 'not stated'}",
         f"- Stream fingerprint: {pack['fingerprint']}",
         *(
-            [f"- Label conflicts: {pack['meta']['label_conflicts']} \"different\" pairs joined by other labels"]
+            [
+                f'- Label conflicts: {pack["meta"]["label_conflicts"]} "different" pairs joined by other labels'
+            ]
             if (pack.get("meta") or {}).get("label_conflicts")
             else []
         ),
@@ -178,46 +184,64 @@ def to_markdown(report: dict[str, Any]) -> str:
     if report["different_hardware"]:
         lines.append("- Note: runs come from different machines, so times are not comparable.")
 
-    header = ["cache", "setting"]
-    header += [f"reuse at ≤{_limit(limit)}" for limit in LIMITS]
-    header += [
-        f"wrong per reuse (at {suggested})",
-        f"wrong per request (at {suggested})",
-        "recall",
-        "lookup hit p50/p95 ms",
-        "lookup miss p50/p95 ms",
-        "miss overhead p50 ms",
-    ]
+    # Precision and recall at every threshold. A reference row has one point (no threshold),
+    # shown in every column.
+    thresholds = sorted(
+        {p["threshold"] for r in report["rows"] for p in r["points"] if p["threshold"] is not None}
+    )
+    header = ["cache", "setting"] + [f"{t:g}" for t in thresholds]
     rows = []
     for row in report["rows"]:
+        by_t = {p["threshold"]: p for p in row["points"]}
         cells = [row["cache"], row["variant"]]
-        cells += [_headline_cell(row["headline"][f"{limit:g}"]) for limit in LIMITS]
-        p = row["at_suggested_limit"]
-        if p is None:
-            cells += ["-"] * 6
-        else:
-            cells += [
-                _err(p["wrong_per_reuse"]),
-                _err(p["wrong_per_request"]),
-                _pct(p["recall"]),
-                f"{_ms(p['lookup_hit_p50_s'])} / {_ms(p['lookup_hit_p95_s'])}",
-                f"{_ms(p['lookup_miss_p50_s'])} / {_ms(p['lookup_miss_p95_s'])}",
-                _ms(p["miss_overhead_p50_s"]),
-            ]
+        for t in thresholds:
+            p = by_t.get(t, by_t.get(None))
+            cells.append("-" if p is None else f"{_pct(p['precision'])} / {_pct(p['recall'])}")
         rows.append(cells)
-    lines += ["", "## Headline", ""]
-    lines += _table(header, rows)
+    lines += ["", "## Precision / recall", ""]
     lines += [
-        "",
         (
-            "Limits are on wrong per reuse. `@` is the cosine threshold that gives the reuse rate. "
-            "`≤` in brackets is the 95% Wilson upper bound of wrong per reuse at that point. "
-            f"The columns after the limits are read at the suggested limit ({suggested}). "
-            "`-` means no threshold met the limit, or there was nothing to measure."
+            "Each cell is **precision / recall** at that cosine threshold. Precision: of the "
+            "answers reused, the share that were right. Recall: of the questions that could have "
+            "been answered from the cache, the share that were answered right. `-` means nothing "
+            "to measure (precision is unknown when nothing was reused)."
         ),
         "",
-        "## Full curves",
     ]
+    lines += _table(header, rows)
+
+    header = ["cache", "setting", "threshold", "precision", "recall", "F1", "reused", "wrong"]
+    header += ["lookup hit p50 ms", "lookup miss p50 ms"]
+    rows = []
+    for row in report["rows"]:
+        p = row["best_f1"]
+        if p is None:
+            rows.append([row["cache"], row["variant"]] + ["-"] * 8)
+            continue
+        rows.append(
+            [
+                row["cache"],
+                row["variant"],
+                "-" if p["threshold"] is None else f"{p['threshold']:g}",
+                _pct(p["precision"]),
+                _pct(p["recall"]),
+                f"{p['f1']:.3f}",
+                str(p["reused"]),
+                str(p["wrong"]),
+                _ms(p["lookup_hit_p50_s"]),
+                _ms(p["lookup_miss_p50_s"]),
+            ]
+        )
+    lines += ["", "## Best F1", ""]
+    lines += [
+        (
+            "The threshold where each cache balances precision and recall best. F1 weighs a "
+            "wrong answer and a missed chance equally; read it with the precision column."
+        ),
+        "",
+    ]
+    lines += _table(header, rows)
+    lines += ["", "## Full curves"]
 
     curve_header = [
         "threshold",
@@ -227,7 +251,9 @@ def to_markdown(report: dict[str, Any]) -> str:
         "wrong",
         "wrong per reuse",
         "wrong per request",
+        "precision",
         "recall",
+        "F1",
         "lookup hit p50/p95 ms",
         "lookup miss p50/p95 ms",
         "store p50 ms",
@@ -249,7 +275,9 @@ def to_markdown(report: dict[str, Any]) -> str:
                     str(p["wrong"]),
                     _err(p["wrong_per_reuse"]),
                     _err(p["wrong_per_request"]),
+                    _pct(p["precision"]),
                     _pct(p["recall"]),
+                    "-" if p["f1"] is None else f"{p['f1']:.3f}",
                     f"{_ms(p['lookup_hit_p50_s'])} / {_ms(p['lookup_hit_p95_s'])}",
                     f"{_ms(p['lookup_miss_p50_s'])} / {_ms(p['lookup_miss_p95_s'])}",
                     _ms(p["store_p50_s"]),
