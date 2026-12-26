@@ -248,3 +248,19 @@ def test_paws_reads_parquet_copy(tmp_path):
         ("paws-2", "The kettle is blue .", "The blue kettle .", True),
     ]
     assert len(paws.read_pairs(path, limit=1)) == 1
+
+
+@pytest.mark.parametrize(
+    "vector, message",
+    [([], "non-empty"), ([0, 0, 0], "all zeros"), ([1, float("inf"), 0], "infinite")],
+)
+def test_byo_rejects_bad_vectors(tmp_path, vector, message):
+    path = tmp_path / "bad.jsonl"
+    rows = [
+        {"id": "ok", "text": "fine", "group": "g", "vector": [1, 0, 0]},
+        {"id": "bad", "text": "broken", "group": "g", "vector": vector},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in rows))
+    with pytest.raises(ValueError, match=message) as err:
+        byo.load(path)
+    assert "'bad'" in str(err.value)

@@ -1,6 +1,8 @@
 import json
 from typing import ClassVar
 
+import pytest
+
 from semcache_bench import replay, report
 from semcache_bench.core import Item, Pack, unit
 
@@ -90,3 +92,40 @@ def test_packs_and_different_streams_are_never_mixed(tmp_path):
     markdown = sorted(p.name for p in written if p.suffix == ".md")
     assert len(markdown) == 3
     assert markdown[-1] == "two.md" and all(n.startswith("one-") for n in markdown[:2])
+
+
+def _fake_run(tmp_path, fingerprint, name="demo"):
+    from semcache_bench.report import RUN_FORMAT
+
+    run = {
+        "format": RUN_FORMAT,
+        "cache": "c",
+        "variant": "v",
+        "pack": {"name": name, "fingerprint": fingerprint},
+        "points": [],
+    }
+    path = tmp_path / f"{len(list(tmp_path.glob('*.json')))}.json"
+    path.write_text(json.dumps(run))
+    return path
+
+
+def test_same_pack_other_stream_does_not_overwrite(tmp_path):
+    from semcache_bench import report as rep
+
+    base = {"cache": "c", "variant": "v", "points": []}
+    a = rep.write_run({**base, "pack": {"name": "synthetic", "fingerprint": "aaaaaa"}}, tmp_path)
+    b = rep.write_run({**base, "pack": {"name": "synthetic", "fingerprint": "bbbbbb"}}, tmp_path)
+    assert a != b and a.exists() and b.exists()
+
+
+def test_bad_fingerprints_are_refused(tmp_path):
+    from semcache_bench import report as rep
+
+    bad = {"cache": "c", "variant": "v", "points": [], "pack": {"name": "d", "fingerprint": "x/../y"}}
+    with pytest.raises(ValueError):
+        rep.write_run(bad, tmp_path)
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    _fake_run(runs, "x/../../victim")
+    loaded, skipped = rep.load_runs(runs)
+    assert loaded == [] and skipped == ["0.json"]

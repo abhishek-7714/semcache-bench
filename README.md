@@ -53,8 +53,13 @@ conversion before any run.
 
 **No dataset is stored in this repository.** Several have licence limits (for example, the
 search set comes from a non-commercial source). Downloads go to `$SEMCACHE_BENCH_DATA` or
-`~/.cache/semcache-bench`, and each loader prints its licence note first. Pair packs need an
-embedder: `uv sync --extra embed` (fastembed); vCache packs need `uv sync --extra parquet`.
+`~/.cache/semcache-bench`, and each loader prints its licence note first. Extras needed:
+
+| Pack | Install |
+|---|---|
+| `mqp` | `uv sync --extra embed` |
+| `paws`, `qqp` | `uv sync --extra embed --extra parquet` (downloads are Parquet files) |
+| `vcache_search`, `vcache_lmarena` | `uv sync --extra parquet` (vectors included) |
 
 Your own data, one JSON object per line:
 

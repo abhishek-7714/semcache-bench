@@ -72,13 +72,16 @@ def test_run_then_report(fakes):
     argv = ["run", "--pack", "fake", "--pack-arg", "copies=4", "--pack-arg", "label=demo"]
     argv += ["--cache", "fake-cache", "--thresholds", "0.90,0.92", "--out", str(runs)]
     assert cli.main(argv) == 0
-    assert sorted(p.name for p in runs.iterdir()) == [
-        "fake__fake-cache__default.json",
-        "fake__fake-cache__other.json",
-        "fake__none__reference.json",
-        "fake__oracle__reference.json",
+    names = sorted(p.name for p in runs.iterdir())
+    mark = names[0].split("__")[1]  # the stream fingerprint is part of every file name
+    assert names == [
+        f"fake__{mark}__fake-cache__default.json",
+        f"fake__{mark}__fake-cache__other.json",
+        f"fake__{mark}__none__reference.json",
+        f"fake__{mark}__oracle__reference.json",
     ]
-    saved = json.loads((runs / "fake__fake-cache__default.json").read_text())
+    saved = json.loads((runs / f"fake__{mark}__fake-cache__default.json").read_text())
+    assert saved["pack"]["fingerprint"] == mark
     assert [p["threshold"] for p in saved["points"]] == [0.9, 0.92]
     assert saved["points"][0]["n"] == 4 and saved["pack"]["use_case"] == "demo"
     assert cli.main(["report", "--runs", str(runs), "--out", str(out)]) == 0
@@ -88,8 +91,8 @@ def test_run_then_report(fakes):
 def test_variant_picks_one_setting(fakes):
     argv = ["run", "--pack", "fake", "--cache", "fake_cache", "--variant", "other"]
     assert cli.main(argv + ["--thresholds", "0.9", "--out", str(fakes / "r")]) == 0
-    assert not (fakes / "r" / "fake__fake-cache__default.json").exists()
-    assert (fakes / "r" / "fake__fake-cache__other.json").exists()
+    names = [p.name for p in (fakes / "r").glob("*__fake-cache__*.json")]
+    assert len(names) == 1 and names[0].endswith("__fake-cache__other.json")
 
 
 def test_errors_are_reported(fakes, capsys):

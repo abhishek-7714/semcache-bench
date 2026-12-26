@@ -18,11 +18,25 @@ def _safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", name) or "unnamed"
 
 
+_FINGERPRINT = re.compile(r"[0-9a-f]{6,64}")
+
+
+def _valid_fingerprint(value: Any) -> bool:
+    return isinstance(value, str) and _FINGERPRINT.fullmatch(value) is not None
+
+
 def write_run(result: dict[str, Any], out_dir: str | Path) -> Path:
-    """Save one sweep() result as <pack>__<cache>__<variant>.json."""
+    """Save one sweep() result as <pack>__<fingerprint>__<cache>__<variant>.json.
+
+    The fingerprint is in the name so the same pack built with other arguments (another seed
+    or limit) never overwrites an earlier run in the same folder.
+    """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    parts = (result["pack"]["name"], result["cache"], result["variant"])
+    fingerprint = result["pack"]["fingerprint"]
+    if not _valid_fingerprint(fingerprint):
+        raise ValueError(f"bad stream fingerprint {fingerprint!r}")
+    parts = (result["pack"]["name"], fingerprint, result["cache"], result["variant"])
     path = out / ("__".join(_safe(p) for p in parts) + ".json")
     data = {"format": RUN_FORMAT, **result}
     path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
@@ -37,7 +51,14 @@ def load_runs(runs_dir: str | Path) -> tuple[list[dict[str, Any]], list[str]]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             data = None
-        if isinstance(data, dict) and data.get("format") == RUN_FORMAT:
+        pack = data.get("pack") if isinstance(data, dict) else None
+        if (
+            isinstance(data, dict)
+            and data.get("format") == RUN_FORMAT
+            and isinstance(pack, dict)
+            and isinstance(pack.get("name"), str)
+            and _valid_fingerprint(pack.get("fingerprint"))
+        ):
             runs.append(data)
         else:
             skipped.append(path.name)
@@ -253,14 +274,17 @@ def write_reports(runs_dir: str | Path, out_dir: str | Path) -> list[Path]:
     names = [name for name, _ in streams]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    root = out.resolve()
     written = []
     for (name, mark), group in sorted(streams.items()):
-        stem = _safe(name) if names.count(name) == 1 else f"{_safe(name)}-{mark}"
+        stem = _safe(name) if names.count(name) == 1 else f"{_safe(name)}-{_safe(mark)}"
         report = build_report(group)
         for path, text in (
             (out / f"{stem}.json", json.dumps(report, indent=2, default=str)),
             (out / f"{stem}.md", to_markdown(report)),
         ):
+            if path.resolve().parent != root:  # belt and braces: never write outside out_dir
+                raise ValueError(f"refusing to write outside {out}: {path}")
             path.write_text(text, encoding="utf-8")
             written.append(path)
     return written
