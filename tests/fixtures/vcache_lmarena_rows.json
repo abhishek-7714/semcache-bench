@@ -1,0 +1,4 @@
+{"id": [1, 2], "ID_Set": [70, 70],
+ "prompt": ["write a poem about a kettle", "compose verses on a kettle"],
+ "dataset_name": ["x", "x"],
+ "emb_gte": ["[2.0, 0.0]", "[2.0, 0.1]"]}

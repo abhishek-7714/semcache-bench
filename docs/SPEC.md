@@ -47,14 +47,18 @@ Pair datasets (two sentences, plus a label "same meaning" or not) become a strea
 - **Warm-up:** the first sentence of every pair is stored.
 - **Test:** the second sentence of every pair is looked up. Only this phase is scored.
 
-Group IDs: the first sentence gets the pair's ID. The second sentence gets the same ID if the
-label says "same meaning", otherwise a new, unique ID. So reusing a "different meaning" pair is
-always wrong.
+Group IDs follow two rules:
 
-If the same first sentence appears in several pairs (MQP does this), it is stored once, under the
-first pair's ID, and every "same meaning" partner gets that ID. Otherwise identical stored
-questions with different IDs would grade correct reuses as wrong. Groups are not merged further
-(no chains across pairs), so a few good reuses may be graded wrong; pack notes say so.
+- **The same text is the same question.** Identical sentences (after trimming outer spaces)
+  always share a group. Pair datasets reuse sentences across pairs (MQP, PAWS), so without this
+  rule a cache serving an identical stored sentence would be graded wrong.
+- **"Same meaning" labels join groups,** following chains through shared sentences. If A ~ B
+  and B ~ C are labelled, then A, B and C are one group.
+
+Each group is named after where its first sentence appeared ("<pair id>:a" or ":b"). A
+"different meaning" pair whose sentences end up in one group through other labels is a **label
+conflict**: identity and the chain win, and the count is saved in the pack's meta and shown in
+the report. A first sentence seen in several pairs is stored once.
 
 ## What counts as right
 
@@ -93,16 +97,27 @@ Both "wrong per reuse" and "wrong per request" are always shown, clearly labelle
 
 ### Headline numbers
 
-For each pack and each cache:
+The two numbers tracked for every cache are **precision** and **recall**:
 
-- **Reuse rate at a fixed error limit:** the highest reuse rate over the threshold sweep where
-  wrong per reuse ≤ the limit. Shown at limits **0.5%, 1%, 2% and 5%**, plus the threshold that
-  achieves it.
-- Next to it, the 95% upper bound of the wrong rate (Wilson), so small samples are not over-trusted.
-- The full curve (reuse rate vs wrong per reuse, one point per threshold).
+- **Precision** = right / reused. Of the answers the cache reused, the share that were right.
+  This is the safety number.
+- **Recall** = right / could have hit. Of the questions that could safely have been answered
+  from the cache, the share it answered right. This is the savings number. Unlike the raw
+  reuse rate, it does not count wrong reuses as savings.
 
-Each pack also names a **suggested limit** for its use case. Example: 0.5% for medical questions,
-2% for web search. The scorecard still shows all four limits.
+Each report shows:
+
+1. **Precision / recall at every threshold**, one row per cache and setting. This is the
+   trade-off: a stricter threshold usually raises precision and lowers recall.
+2. **Best F1 per cache**: the threshold where precision and recall balance best (F1 is their
+   harmonic mean). F1 counts a wrong answer and a missed chance as equally bad, which is often
+   not true for a cache, so it is always shown next to precision and recall, never alone.
+
+Reuse rate, wrong per reuse (= 1 − precision), wrong per request (the vCache count) and the
+95% Wilson bound stay in the full curves.
+
+Each pack names a **suggested limit** for its use case (for example 0.5% wrong for medical
+questions). A reader can use it to pick the row of the curve where precision ≥ 1 − limit.
 
 ## Comparisons in every run
 

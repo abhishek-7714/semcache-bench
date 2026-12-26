@@ -1,0 +1,3 @@
+# Python >= 3.10. 0.4.0 is the first version with word_order_guard.
+deja-cache==0.4.0
+numpy==2.5.5
