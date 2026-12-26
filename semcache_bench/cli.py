@@ -11,6 +11,7 @@ from typing import Any
 
 from semcache_bench import replay, report
 from semcache_bench.core import THRESHOLDS
+from semcache_bench.progress import Progress
 
 PACKS_PKG = "semcache_bench.packs"
 ADAPTERS_PKG = "semcache_bench.adapters"
@@ -121,7 +122,10 @@ def _run(args: argparse.Namespace) -> int:
     for reference in replay.reference_runs(pack):
         print(f"wrote {report.write_run(reference, args.out)}")
     for variant in [args.variant] if args.variant else adapter.VARIANTS:
-        result = replay.sweep(pack, adapter, variant, thresholds=args.thresholds)
+        label = f"{getattr(adapter, 'NAME', args.cache)} / {variant} / {pack.name}"
+        result = replay.sweep(
+            pack, adapter, variant, thresholds=args.thresholds, progress=Progress(label)
+        )
         print(f"wrote {report.write_run(result, args.out)}")
     return 0
 

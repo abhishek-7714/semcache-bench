@@ -74,7 +74,12 @@ def make(threshold: float, workdir: str | None = None, **options: Any) -> Deja:
 def VERSION() -> str:
     import deja
 
+    # The imported code's own version first: a source checkout on PYTHONPATH can shadow an
+    # older installed copy, and the report must name the code that actually ran.
+    ours = getattr(deja, "__version__", None)
+    if ours:
+        return str(ours)
     try:
         return version("deja-cache")
-    except PackageNotFoundError:  # run from a source checkout
-        return deja.__version__
+    except PackageNotFoundError:
+        return "unknown"

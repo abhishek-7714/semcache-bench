@@ -7,7 +7,7 @@ import inspect
 import platform
 import tempfile
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from typing import Any
 
@@ -27,8 +27,11 @@ def run(
     threshold: float,
     options: dict[str, Any] | None = None,
     workdir: str | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> list[Record]:
     """Replay the stream once through a fresh cache and return one Record per scored item.
+
+    `progress(done, total)` is called after every item, if given (callers throttle printing).
 
     Warm-up items are only stored. `could_hit` means the item's group appeared earlier in the
     stream, whatever this cache did with it. So every cache faces the same chances and recall is
@@ -37,8 +40,11 @@ def run(
     cache = make(threshold, workdir=workdir, **(options or {}))
     records: list[Record] = []
     seen: set[str] = set()
+    total = len(pack.items)
     try:
-        for item in pack.items:
+        for done, item in enumerate(pack.items, 1):
+            if progress is not None:
+                progress(done, total)
             if not item.scored:
                 cache.insert(item.text, item.group, item.vector)
                 seen.add(item.group)
@@ -152,11 +158,13 @@ def sweep(
     thresholds: Iterable[float] = THRESHOLDS,
     workdir: str | None = None,
     keep_records: bool = False,
+    progress: Callable[[int, int, float, int, int], None] | None = None,
 ) -> dict[str, Any]:
     """Run one adapter setting over all thresholds and return plain, JSON-ready data.
 
     Every threshold gets its own empty scratch folder (under `workdir` if given), so a cache
     that saves to disk cannot carry entries from one run into the next.
+    `progress(step, steps, threshold, done, total)` reports where the sweep is, if given.
     """
     options = dict(adapter_module.VARIANTS[variant])
     make = adapter_module.make
@@ -165,9 +173,16 @@ def sweep(
         check_units(make, options)
     native = getattr(adapter_module, "native", None)
     points = []
-    for threshold in thresholds:
+    thresholds = list(thresholds)
+    for step, threshold in enumerate(thresholds, 1):
+        tick = None
+        if progress is not None:
+
+            def tick(done, total, step=step, threshold=threshold):
+                progress(step, len(thresholds), threshold, done, total)
+
         with tempfile.TemporaryDirectory(dir=workdir) as folder:
-            records = run(pack, make, threshold, options, workdir=folder)
+            records = run(pack, make, threshold, options, workdir=folder, progress=tick)
         point: dict[str, Any] = {"threshold": threshold}
         if native is not None:
             point["native"] = native(threshold)

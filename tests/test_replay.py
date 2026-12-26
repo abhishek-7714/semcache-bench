@@ -118,3 +118,17 @@ def test_fingerprint_changes_with_the_stream():
     other = STREAM[:-1] + [item("5", "c", np.array([0, 0.1, 1]))]
     assert replay.fingerprint(STREAM) != replay.fingerprint(other)
     assert replay.fingerprint(STREAM) == replay.fingerprint(list(STREAM))
+
+
+def test_sweep_reports_progress():
+    import types
+
+    seen = []
+    module = types.SimpleNamespace(
+        NAME="cos", VARIANTS={"default": {}}, make=Cosine, VERSION=lambda: "1", CHECK_UNITS=False
+    )
+    replay.sweep(
+        pack(STREAM), module, "default", thresholds=(0.9, 0.95), progress=lambda *a: seen.append(a)
+    )
+    assert seen[0] == (1, 2, 0.9, 1, len(STREAM))
+    assert seen[-1] == (2, 2, 0.95, len(STREAM), len(STREAM))
