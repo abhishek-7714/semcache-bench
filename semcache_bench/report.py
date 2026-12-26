@@ -162,6 +162,11 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"- Labels: {pack['labels_note']}",
         f"- Licence: {pack['licence_note'] or 'not stated'}",
         f"- Stream fingerprint: {pack['fingerprint']}",
+        *(
+            [f"- Label conflicts: {pack['meta']['label_conflicts']} \"different\" pairs joined by other labels"]
+            if (pack.get("meta") or {}).get("label_conflicts")
+            else []
+        ),
     ]
     versions = ", ".join(f"{k} {v}" for k, v in report["tool_versions"].items())
     lines.append(f"- Tool versions: {versions or 'none run'}")

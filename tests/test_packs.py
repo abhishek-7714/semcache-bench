@@ -56,8 +56,8 @@ def test_pairs_to_items_groups_phases_and_seed():
     assert [i.scored for i in items] == [False] * 10 + [True] * 10
     by_text = {i.text: i for i in items}
     for i in range(10):
-        assert by_text[f"a{i}"].group == f"p{i}"
-        assert by_text[f"b{i}"].group == (f"p{i}" if i % 2 == 0 else f"p{i}:diff")
+        assert by_text[f"a{i}"].group == f"p{i}:a"
+        assert by_text[f"b{i}"].group == (f"p{i}:a" if i % 2 == 0 else f"p{i}:b")
     order = [i.text for i in items]
     assert order == [i.text for i in pairs_to_items(pairs, FakeEmbedder(), seed=3)]
     assert order != [i.text for i in pairs_to_items(pairs, FakeEmbedder(), seed=4)]
@@ -68,7 +68,26 @@ def test_repeated_first_sentence_is_stored_once():
     items = pairs_to_items(pairs, FakeEmbedder())
     assert [i.text for i in items if not i.scored] == ["q"]
     groups = {i.text: i.group for i in items}
-    assert groups == {"q": "p0", "other": "p0:diff", "same": "p0"}
+    assert groups == {"q": "p0:a", "other": "p0:b", "same": "p0:a"}
+
+
+def test_identical_text_shares_a_group_and_labels_chain():
+    from semcache_bench.packs._pairs import group_texts
+
+    pairs = [
+        ("p0", "x", "y", True),  # x ~ y
+        ("p1", "z", "y", True),  # z ~ y, so x ~ z through the shared text y
+        ("p2", "w", "x", False),  # w differs from x
+        ("p3", " x ", "w", False),  # the same text x again (outer spaces ignored)
+        ("p4", "z", "x", False),  # contradicts the chain: a label conflict
+    ]
+    groups, conflicts = group_texts(pairs)
+    assert groups["x"] == groups["y"] == groups["z"] == "p0:a"
+    assert groups["w"] == "p2:a"
+    assert conflicts == 1
+    items = pairs_to_items(pairs, FakeEmbedder())
+    scored = {i.id: i.group for i in items if i.scored}
+    assert scored["p3:q"] == "p2:a"  # "w" reused from storage would be right, not wrong
 
 
 @pytest.mark.parametrize(

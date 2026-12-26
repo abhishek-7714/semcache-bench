@@ -47,14 +47,18 @@ Pair datasets (two sentences, plus a label "same meaning" or not) become a strea
 - **Warm-up:** the first sentence of every pair is stored.
 - **Test:** the second sentence of every pair is looked up. Only this phase is scored.
 
-Group IDs: the first sentence gets the pair's ID. The second sentence gets the same ID if the
-label says "same meaning", otherwise a new, unique ID. So reusing a "different meaning" pair is
-always wrong.
+Group IDs follow two rules:
 
-If the same first sentence appears in several pairs (MQP does this), it is stored once, under the
-first pair's ID, and every "same meaning" partner gets that ID. Otherwise identical stored
-questions with different IDs would grade correct reuses as wrong. Groups are not merged further
-(no chains across pairs), so a few good reuses may be graded wrong; pack notes say so.
+- **The same text is the same question.** Identical sentences (after trimming outer spaces)
+  always share a group. Pair datasets reuse sentences across pairs (MQP, PAWS), so without this
+  rule a cache serving an identical stored sentence would be graded wrong.
+- **"Same meaning" labels join groups,** following chains through shared sentences. If A ~ B
+  and B ~ C are labelled, then A, B and C are one group.
+
+Each group is named after where its first sentence appeared ("<pair id>:a" or ":b"). A
+"different meaning" pair whose sentences end up in one group through other labels is a **label
+conflict**: identity and the chain win, and the count is saved in the pack's meta and shown in
+the report. A first sentence seen in several pairs is stored once.
 
 ## What counts as right
 
