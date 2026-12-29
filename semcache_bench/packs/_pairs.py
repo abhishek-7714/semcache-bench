@@ -7,13 +7,14 @@ from collections.abc import Iterable
 
 from semcache_bench.core import Item, Pack, unit
 from semcache_bench.embed import Embedder, FastEmbedder
+from semcache_bench.textnorm import same_question_key
 
 Pair = tuple[str, str, str, bool]  # pair_id, text1, text2, same
 
 
 def _key(text: str) -> str:
-    """Texts that are the same question: identical after trimming outer spaces."""
-    return text.strip()
+    """Texts that are the same question: equal after cosmetic cleanup (see textnorm)."""
+    return same_question_key(text)
 
 
 def group_texts(pairs: list[Pair]) -> tuple[dict[str, str], int]:

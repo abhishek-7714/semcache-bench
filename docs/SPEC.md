@@ -49,9 +49,14 @@ Pair datasets (two sentences, plus a label "same meaning" or not) become a strea
 
 Group IDs follow two rules:
 
-- **The same text is the same question.** Identical sentences (after trimming outer spaces)
-  always share a group. Pair datasets reuse sentences across pairs (MQP, PAWS), so without this
-  rule a cache serving an identical stored sentence would be graded wrong.
+- **The same text is the same question.** Sentences that differ only in how they are written
+  always share a group. The cleanup (`semcache_bench/textnorm.py`) folds unicode form, case,
+  spacing, curly apostrophes, trailing sentence punctuation and common English contractions
+  ("What's" = "what is", "don't" = "do not"; "'s" only after words like "what" and "it",
+  so possessives stay). It keeps every word and all inner punctuation, so "how" vs "why",
+  swapped words and "not" still differ. Pair datasets reuse sentences across pairs (MQP, PAWS),
+  so without this rule a cache serving the same stored sentence would be graded wrong. The rule
+  is at least as loose as the exact adapter's normalising.
 - **"Same meaning" labels join groups,** following chains through shared sentences. If A ~ B
   and B ~ C are labelled, then A, B and C are one group.
 

@@ -72,7 +72,7 @@ def test_repeated_first_sentence_is_stored_once():
 
 
 def test_identical_text_shares_a_group_and_labels_chain():
-    from semcache_bench.packs._pairs import group_texts
+    from semcache_bench.packs._pairs import _key, group_texts
 
     pairs = [
         ("p0", "x", "y", True),  # x ~ y
@@ -82,8 +82,8 @@ def test_identical_text_shares_a_group_and_labels_chain():
         ("p4", "z", "x", False),  # contradicts the chain: a label conflict
     ]
     groups, conflicts = group_texts(pairs)
-    assert groups["x"] == groups["y"] == groups["z"] == "p0:a"
-    assert groups["w"] == "p2:a"
+    assert groups[_key("x")] == groups[_key("y")] == groups[_key("z")] == "p0:a"
+    assert groups[_key("w")] == "p2:a"
     assert conflicts == 1
     items = pairs_to_items(pairs, FakeEmbedder())
     scored = {i.id: i.group for i in items if i.scored}
