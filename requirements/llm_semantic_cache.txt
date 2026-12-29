@@ -1,0 +1,6 @@
+# Python >= 3.11. The tool is not packaged: clone it and put the clone on PYTHONPATH.
+#   git clone https://github.com/lucioduran/llm-semantic-cache
+#   git -C llm-semantic-cache checkout 78efb52757165a2f1dc5cc2f76197317b853643a
+# Standard library only; numpy is for the benchmark. Do not share an environment with
+# semanticcache (same import name).
+numpy==2.5.5

@@ -1,0 +1,4 @@
+id	sentence1	sentence2	label
+1	The cat chased the "red" dog .	The "red" dog was chased by the cat .	1
+2	Ann flew from Oslo to Rome .	Ann flew from Rome to Oslo .	0
+3	Bo sold Cy a boat .	Cy sold Bo a boat .	0
